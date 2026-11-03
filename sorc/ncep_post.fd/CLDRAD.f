@@ -96,6 +96,7 @@
 !> 2026-07-21 | Eric James        | Modify MPAS AOD treatment to directly output 2D field from MPASSIT, and add a second
 !>                                |    AOD Mie calculation output for MPAS
 !> 2026-10-21 | Ben Blake         | Fix lifted index (lftx) calculation for RRFS
+!> 2026-11-03 | George McCabe     | Compute lifted index when IFI is requested and save it in IFI_LFTX
 !>
 !> @author Russ Treadon W/NP2 @date 1993-08-30
 !---------------------------------------------------------------------------------
@@ -128,7 +129,7 @@
                          LWP, IWP, AVGCPRATE, EMDUST,                         &
                          DUSTCB,SSCB,BCCB,OCCB,SULFCB,DUSTPM,SSPM,aod550,     &
                          du_aod550,ss_aod550,su_aod550,oc_aod550,bc_aod550,   &
-                         PWAT,DUSTPM10,MAOD,NO3CB,NH4CB,aqm_aod550
+                         PWAT,DUSTPM10,MAOD,NO3CB,NH4CB,aqm_aod550,IFI_LFTX
       use masks,    only: LMH, HTM
       use params_mod, only: TFRZ, D00, H99999, QCLDMIN, CFRmin_BASE_TOP,      &
                             CLOUD_DEF_P, SMALL, D608, H1, ROG,                &
@@ -267,6 +268,7 @@
       data INDX_SCA       / 651, 652, 653, 654, 655, 687 /
       logical, parameter :: debugprint = .false.
       logical :: Model_Pwat
+      logical :: NEED_IFI
 !     
 !
 !*************************************************************************
@@ -282,7 +284,8 @@
 !     THE BEST (SIX LAYER) AND BOUNDARY LAYER LIFTED INDICES ARE
 !     COMPUTED AND POSTED IN SUBROUTINE MISCLN.
 !
-      IF (IGET(030)>0.OR.IGET(572)>0) THEN
+      NEED_IFI = IGET(1007)>0 .or. IGET(1008)>0 .or. IGET(1009)>0 .or. IGET(1010)>0
+      IF (IGET(030)>0.OR.IGET(572)>0.OR.NEED_IFI) THEN
 !$omp parallel do private(i,j)
         DO J=JSTA,JEND
           DO I=ISTA,IEND
@@ -291,6 +294,16 @@
         ENDDO
 !
         CALL OTLIFT(EGRID1)
+!
+!       SAVE LIFTED INDEX FOR IFI WITHOUT THE TFRZ OFFSET
+        IF (NEED_IFI) THEN
+!$omp parallel do private(i,j)
+          DO J=JSTA,JEND
+            DO I=ISTA,IEND
+              IFI_LFTX(I,J) = EGRID1(I,J)
+            ENDDO
+          ENDDO
+        ENDIF
 !
         IF(MODELNAME == 'RAPR' .OR. MODELNAME == 'FV3R') THEN
 !$omp parallel do private(i,j)

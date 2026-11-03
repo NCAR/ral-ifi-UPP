@@ -31,6 +31,7 @@
 !! -  25-07-15  Jeff Duda - Add max_compref, max_prate_1min, max_prate_5min, and max_prate_10min
 !! -  26-01-02  Eric James - Correcting range for allocation of u
 !! -  26-03-20  Jaymes Kenyon - Add reciprocal Obukhov length (RMOL)
+!! -  26-11-03  George McCabe - Add IFI_LFTX for input to IFI
 
 !!   OUTPUT FILES:
 !!   - STDOUT  - RUN TIME STANDARD OUT.
@@ -383,6 +384,7 @@
       allocate(CAPE(ista_2l:iend_2u,jsta_2l:jend_2u))
       allocate(CIN(ista_2l:iend_2u,jsta_2l:jend_2u))
       allocate(IFI_APCP(ista_2l:iend_2u,jsta_2l:jend_2u))
+      allocate(IFI_LFTX(ista_2l:iend_2u,jsta_2l:jend_2u))
 ! SRD
       allocate(wspd10max(ista_2l:iend_2u,jsta_2l:jend_2u))
       allocate(w_up_max(ista_2l:iend_2u,jsta_2l:jend_2u))
@@ -409,6 +411,7 @@
           CAPE(i,j)=spval
           CIN(i,j)=spval
           IFI_APCP(i,j)=spval
+          IFI_LFTX(i,j)=spval
           wspd10max(i,j)=spval
           w_up_max(i,j)=spval
           w_dn_max(i,j)=spval

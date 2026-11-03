@@ -160,6 +160,7 @@
       deallocate(CAPE)
       deallocate(CIN)
       deallocate(IFI_APCP)
+      deallocate(IFI_LFTX)
       deallocate(RTDPTH)
       deallocate(SLLEVEL)
 !

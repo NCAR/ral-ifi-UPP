@@ -118,6 +118,7 @@
       ,IFI_APCP(:,:) &     !< In-flight icing (IFI) total accumulated precipitation at surface
       ,CAPE(:,:) &         !< Convective available potential energy
       ,CIN(:,:) &          !< Convective inhibition
+      ,IFI_LFTX(:,:) &     !< In-flight icing (IFI) surface to 500 mb lifted index (K, no TFRZ offset)
 ! HWRF additions
       ,MDLTAUX(:,:) &      !< Zonal (u-) component of the wind stress
       ,MDLTAUY(:,:) &      !< Meridional (v-) component of the wind stress

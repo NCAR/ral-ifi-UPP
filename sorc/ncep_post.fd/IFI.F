@@ -6,6 +6,7 @@
 !> -----|------------|---------
 !> ca 2023-2025 | Sam Trahan and UCAR collaborators    | Initial
 !> 2025-02-27   | Sam Trahan                           | Bugfix: Reject IFI_APCP only where it is spval
+!> 2026-11-03   | George McCabe                        | Send HPBL and LFTX to IFI. Run FIP on hybrid levels.
 
 module upp_ifi_mod
 
@@ -722,6 +723,8 @@ contains !==============================================================
     use vrbls2d, only : &
          IFI_APCP, & ! IFI "APCP_surface" over ITPREC bucket time
          CAPE, CIN, &
+         PBLH, & ! IFI "HPBL_surface"
+         IFI_LFTX, & ! IFI "LFTX_500M1000mb"
          AVGPREC_CONT ! Backup plan for points where IFI_APCP is invalid or 0
     use rqstfld_mod, only: IGET
     use iso_c_binding, only: c_bool, c_int64_t
@@ -736,7 +739,7 @@ contains !==============================================================
       END SUBROUTINE EXCH_c_float
     END INTERFACE
 
-    type(IFIData) :: hybr_vars, pres_vars, derived_vars, fip_algo_vars, flight_vars, cat_vars
+    type(IFIData) :: hybr_vars, derived_vars, fip_algo_vars, flight_vars, cat_vars
     type(IFIAlgo) :: algo
     character(88) :: outfile
     real :: to_hourly
@@ -816,6 +819,12 @@ contains !==============================================================
     call ifi_check(hybr_vars%add_ij_var('CIN_surface',int(ista_2l,c_int64_t),int(iend_2u,c_int64_t), &
                                                       int(jsta_2l,c_int64_t),int(jend_2u,c_int64_t),CIN), &
          'could not send CIN to IFI')
+    call ifi_check(hybr_vars%add_ij_var('HPBL_surface',int(ista_2l,c_int64_t),int(iend_2u,c_int64_t), &
+                                                       int(jsta_2l,c_int64_t),int(jend_2u,c_int64_t),PBLH), &
+         'could not send PBLH to IFI')
+    call ifi_check(hybr_vars%add_ij_var('LFTX_500M1000mb',int(ista_2l,c_int64_t),int(iend_2u,c_int64_t), &
+                                                          int(jsta_2l,c_int64_t),int(jend_2u,c_int64_t),IFI_LFTX), &
+         'could not send IFI_LFTX to IFI')
 
     ! Copy 3D vars to IFI internal structures, inverting K dimension
 
@@ -845,24 +854,12 @@ contains !==============================================================
     call ifi_check(algo%init(ifi_config,fcst_lead_sec,hybr_vars,ME,NUM_PROCS,MPI_COMM_COMP), &
          'could not initialize IFI algorithm')
 
-    ! Run the IFI algorithm
-    
-    if(me==0) print *,'IFI.F: calculate exner function'
-    call ifi_check(algo%calc_exner(),'calc_exner() failed')
-
-    if(me==0) print *,'IFI.F: interpolate from hybrid levels to pressure levels'
-    call ifi_check(algo%hybrid_to_pressure(),'hybrid_to_pressure() failed')
-
-    call ifi_check(algo%get_pres_vars(pres_vars),'get_pres_vars()')
-    if(write_ifi_debug_files) then
-      write(outfile,308) 'pres_vars',me
-      call write_fip_output(pres_vars,fcst_lead_sec,trim(outfile),.true.,'z1','z0')
-    endif
-
-    call ifi_check(algo%discard_hybrid_level_vars(),'discard_hybrid_level_vars() failed')
+    ! Run the IFI algorithm on hybrid levels.
 
     if(me==0) print *,'IFI.F: calculate model-derived fields'
     call ifi_check(algo%derive_fields(),'derive_fields() failed')
+
+    call ifi_check(algo%discard_hybrid_level_vars(),'discard_hybrid_level_vars() failed')
 
     call ifi_check(algo%get_derived_vars(derived_vars),'get_derived_vars()')
     if(write_ifi_debug_files) then
@@ -873,17 +870,16 @@ contains !==============================================================
     if(me==0) print *,'IFI.F: run FIP algorithm'
     call ifi_check(algo%run_fip_algo(),'run_fip_algo() failed')
 
-    call ifi_check(algo%get_fip_algo_vars(pres_vars),'get_fip_algo_vars()')
+    call ifi_check(algo%get_fip_algo_vars(fip_algo_vars),'get_fip_algo_vars()')
     if(write_ifi_debug_files) then
       write(outfile,308) 'fip_algo_vars',me
-      call write_fip_output(pres_vars,fcst_lead_sec,trim(outfile),.false.,'z1','z0')
+      call write_fip_output(fip_algo_vars,fcst_lead_sec,trim(outfile),.false.,'z1','z0')
     endif
 
-    call ifi_check(algo%discard_pressure_level_vars(),'discard_pressure_level_vars() failed')
-    call ifi_check(algo%discard_derived_vars(),'discard_derived_vars() failed')
-
-    if(me==0) print *,'IFI.F: interpolate from pressure levels to flight levels'
+    if(me==0) print *,'IFI.F: interpolate from hybrid levels to flight levels'
     call ifi_check(algo%pressure_to_flight(),'pressure_to_flight() failed')
+
+    call ifi_check(algo%discard_derived_vars(),'discard_derived_vars() failed')
 
     call ifi_check(algo%get_flight_vars(flight_vars),'get_flight_vars()')
     if(write_ifi_debug_files) then
@@ -1228,6 +1224,10 @@ contains !==============================================================
             var%outname = 'CLWMR'
           case('APCP_surface')
             var%outname = 'APCP1Hr'
+          case('HPBL_surface')
+            var%outname = 'HPBL'
+          case('LFTX_500M1000mb')
+            var%outname = 'LFTX'
         end select
       endif
 
